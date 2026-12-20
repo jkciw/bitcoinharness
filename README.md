@@ -1,6 +1,43 @@
 # bitcoinharness
 
-A toy AI harness to interact with bitcoin node on regtest
+A workshop reference harness that lets a local model query a Bitcoin Core regtest node. The Python script uses the standard library, `bitcoin-cli`, and Ollama's local API.
+
+## Run the reference harness
+
+1. Follow the setup below to start Bitcoin Core, mine a block, and load `qwen3:4b` in Ollama. Leave both services running.
+2. From this repo, verify that Python can reach your node. On Windows, use `py` in place of `python3`.
+
+   ```sh
+   python3 harness.py --check-node
+   ```
+
+   Expect a JSON object with `chain` set to `regtest`, the tip height in `blocks`, and the hash in `bestblockhash`. Use `--datadir "/path/to/your/regtest-data"` if you used a different folder from `~/harness-regtest`.
+
+3. Ask the local model a question and watch the tool call.
+
+   ```sh
+   python3 harness.py --trace "What is the current block height on my regtest node?"
+   ```
+
+4. Try a question that needs two lookups.
+
+   ```sh
+   python3 harness.py --trace "Look up the latest block on my regtest node. What are its hash, height, and transaction count?"
+   ```
+
+   Look for `get_chain_tip` followed by `get_block_header` with the returned hash. On a fresh chain with one practice block, expect height `1` and one transaction. The first request may take longer while Ollama loads the model.
+
+## Build it in the workshop
+
+Use the [live-build guide](Workshop_Live_Build.md) to assemble the harness from an empty file and run each checkpoint. The finished reference is [harness.py](harness.py).
+
+1. **Connect to the node.** Build `bitcoin_cli()` and `get_chain_tip()`, then run `--check-node` and compare the result with `bitcoin-cli getblockchaininfo` using the setup flags below. Bitcoin Core's CLI handles cookie authentication.
+2. **Describe and implement the tools.** `TOOLS` tells the model what it can request. `run_tool()` validates the tool name and arguments and executes one of the two read-only lookups.
+3. **Connect to the model.** `chat()` posts the question and the tool definitions to Ollama's local `/api/chat` endpoint. [Ollama tool calling](https://docs.ollama.com/capabilities/tool-calling)
+4. **Complete the tool loop.** `ask()` adds the assistant's tool request and the Bitcoin Core result to the message history, then sends it back to Ollama. Repeat until the model answers or reaches the tool-round limit.
+5. **Verify against the node.** Run the two-lookup question with `--trace`. Compare the hash, height, and transaction count with the manual commands below.
+
+If the node check fails, confirm that `bitcoin-cli` is on your PATH and that the running node uses the same data directory. If the model request fails, check that Ollama is running and `ollama list` includes `qwen3:4b`.
 
 ## Before the workshop · Bitcoin Core and Ollama
 
